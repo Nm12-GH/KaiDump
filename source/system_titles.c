@@ -7,7 +7,8 @@
 
 static NcmContentMetaKey keys[KEY_LIMIT];
 static int count, cursor;
-static bool confirm, exefs;
+static bool confirm;
+static unsigned parts;
 static char message[160];
 
 static bool check_rc(Result rc, const char *step) {
@@ -46,9 +47,11 @@ void system_draw(uint32_t highlight, uint32_t text) {
         uiDrawTextf(440, y + 9, 21, text, "%s", kind(keys[i].type));
         uiDrawTextf(890, y + 9, 21, text, "v%u", keys[i].version);
     }
-    uiDrawTextf(54, 586, 18, text, "%s", confirm ?
-        (exefs ? "A: Save ExeFS files to SD     B: Cancel" :
-                 "A: Save encrypted NCAs to SD     B: Cancel") : message);
+    const char *format = parts == COPY_NCA ? "encrypted NCAs" :
+                         parts == COPY_EXEFS ? "ExeFS" :
+                         parts == COPY_ROMFS ? "RomFS" : "ExeFS + RomFS";
+    if (confirm) uiDrawTextf(54, 586, 18, text, "A: Save %s to SD     B: Cancel", format);
+    else uiDrawTextf(54, 586, 18, text, "%s", message);
     uiDrawTextf(1080, 586, 18, text, "%d / %d", count ? cursor + 1 : 0, count);
 }
 
@@ -107,29 +110,55 @@ static bool copy_nca(NcmContentStorage *cs, const NcmContentId *id,
     return ok;
 }
 
-static bool extract_exefs(NcmContentMetaDatabase *db, const NcmContentMetaKey *key,
-                          const char *dir, u8 *buf, PadState *pad) {
-    NcmContentMetaKey latest;
-    if (!check_rc(ncmContentMetaDatabaseGetLatestContentMetaKey(db, &latest, key->id),
-                  "Check installed version")) return false;
-    if (!system_exefs_available(key, &latest)) {
-        strcpy(message, "Select the latest installed system program");
-        return false;
-    }
-    FsFileSystem fs = {0};
-    if (!check_rc(open_system_exefs(&fs, db, key), "Open ExeFS")) return false;
+static bool extract_files(NcmContentMetaDatabase *db, const NcmContentMetaKey *key,
+                          const char *dir, PadState *pad) {
+    const Result canceled = MAKERESULT(Module_Libnx, KAIDUMP_ERROR_CANCELED);
+    const Result empty = MAKERESULT(Module_Libnx, LibnxError_NotFound);
+    Result exe = 0, rom = 0;
+    char path[160];
     g.copied_files = g.copied_bytes = 0;
-    g_copy_buffer = buf;
-    Result rc = copy_filesystem_tree(&fs, "/", dir, "exefs", pad);
-    g_copy_buffer = NULL;
-    close_code_filesystem(&fs);
-    if (rc == MAKERESULT(Module_Libnx, KAIDUMP_ERROR_CANCELED)) {
-        strcpy(message, "Canceled");
-        return false;
+    if (parts & COPY_EXEFS) {
+        NcmContentMetaKey latest;
+        if (!check_rc(ncmContentMetaDatabaseGetLatestContentMetaKey(db, &latest, key->id),
+                      "Check installed version")) return false;
+        if (!system_exefs_available(key, &latest)) {
+            strcpy(message, "Select the latest installed system program");
+            return false;
+        }
+        FsFileSystem fs = {0};
+        exe = open_system_exefs(&fs, db, key);
+        if (R_SUCCEEDED(exe)) {
+            snprintf(path, sizeof(path), "%s%s", dir, parts == COPY_EXEFS ? "" : "/exefs");
+            exe = copy_filesystem_tree(&fs, "/", path, "exefs", pad);
+            close_code_filesystem(&fs);
+            if (R_SUCCEEDED(exe) && !g.copied_files) exe = empty;
+        }
+        if (exe == canceled || dump_cancelled(pad)) {
+            strcpy(message, "Canceled");
+            return false;
+        }
     }
-    if (!check_rc(rc, "Extract ExeFS")) return false;
-    if (!g.copied_files) {
-        strcpy(message, "Empty ExeFS");
+    if (parts & COPY_ROMFS) {
+        const NsApplicationContentMetaStatus status = {
+            .application_id = key->id, .version = key->version,
+            .storageID = NcmStorageId_BuiltInSystem, .meta_type = key->type
+        };
+        u64 before = g.copied_files;
+        snprintf(path, sizeof(path), "%s/romfs", dir);
+        rom = copy_selected_romfs(&status, path, pad);
+        if (rom == canceled) {
+            strcpy(message, "Canceled");
+            return false;
+        }
+        if (R_SUCCEEDED(rom) && g.copied_files == before) rom = empty;
+    }
+    if (R_FAILED(exe) || R_FAILED(rom)) {
+        snprintf(message, sizeof(message), "%s%s failed (0x%08X)%s",
+                 R_FAILED(exe) ? "ExeFS" : "RomFS",
+                 R_FAILED(exe) && R_FAILED(rom) ? " + RomFS" : "",
+                 R_FAILED(exe) ? exe : rom, g.copied_files ? " - files kept in .partial" : "");
+        log_line("system-files id=%016llX exefs=0x%08X romfs=0x%08X",
+                 (unsigned long long)key->id, exe, rom);
         return false;
     }
     return true;
@@ -139,7 +168,8 @@ static void export_title(NcmContentMetaDatabase *db, NcmContentStorage *cs, PadS
     const NcmContentMetaKey *key = &keys[cursor];
     char dir[128], final[112];
     snprintf(final, sizeof(final), ROOT "/%016llX-v%u%s",
-             (unsigned long long)key->id, key->version, exefs ? "-exefs" : "");
+             (unsigned long long)key->id, key->version,
+             parts == COPY_NCA ? "" : parts == COPY_EXEFS ? "-exefs" : "-files");
     int err = ensure_directory(ROOT);
     if (err) { io_error("SD folder", err); return; }
     struct stat st;
@@ -155,10 +185,13 @@ static void export_title(NcmContentMetaDatabase *db, NcmContentStorage *cs, PadS
         free(buf);
         return;
     }
-    if (exefs) {
-        if (extract_exefs(db, key, dir, buf, pad)) {
+    if (parts != COPY_NCA) {
+        g_copy_buffer = buf;
+        bool complete = extract_files(db, key, dir, pad);
+        g_copy_buffer = NULL;
+        if (complete) {
             if (rename(dir, final)) io_error("Finish export", errno);
-            else snprintf(message, sizeof(message), "Saved ExeFS to %s", final);
+            else snprintf(message, sizeof(message), "Saved files to %s", final);
         }
         goto out;
     }
@@ -194,7 +227,7 @@ void system_input(u64 down, PadState *pad) {
         NcmContentMetaDatabase db;
         NcmContentStorage cs;
         if (check_rc(ncmOpenContentMetaDatabase(&db, NcmStorageId_BuiltInSystem), "System database")) {
-            if (exefs) export_title(&db, NULL, pad);
+            if (parts != COPY_NCA) export_title(&db, NULL, pad);
             else if (check_rc(ncmOpenContentStorage(&cs, NcmStorageId_BuiltInSystem), "System storage")) {
                 export_title(&db, &cs, pad);
                 ncmContentStorageClose(&cs);
@@ -205,11 +238,13 @@ void system_input(u64 down, PadState *pad) {
     } else if (down & HidNpadButton_X) system_refresh();
     else if (count) {
         message[0] = 0;
-        if (down & (HidNpadButton_A | HidNpadButton_Y)) {
-            exefs = (down & HidNpadButton_Y) != 0;
-            if (exefs && keys[cursor].type != NcmContentMetaType_SystemProgram)
-                strcpy(message, "ExeFS requires a system program");
-            else confirm = true;
+        if (down & (HidNpadButton_A | HidNpadButton_Y | HidNpadButton_ZR)) {
+            SystemMode mode = down & HidNpadButton_A ? SYSTEM_FILES :
+                              down & HidNpadButton_Y ? SYSTEM_EXEFS : SYSTEM_NCA;
+            parts = system_parts(keys[cursor].type, mode);
+            if (parts) confirm = true;
+            else strcpy(message, mode == SYSTEM_EXEFS ? "ExeFS requires a system program" :
+                        "No extractable filesystem for this type. ZR: NCA");
         }
         else if (down & HidNpadButton_AnyUp) cursor--;
         else if (down & HidNpadButton_AnyDown) cursor++;

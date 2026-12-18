@@ -10,26 +10,27 @@ not modify games or NAND.
 
 ## System title export (experimental fork)
 
-Press **Y** in the installed titles browser. Select a title ID and version
-with Up/Down or L/R, then press **A** twice to confirm. **B** cancels or
-goes back. **X** refreshes the list.
+Press **Y** in the installed titles browser. Select an entry with Up/Down
+or L/R. **B** cancels or goes back and **X** refreshes the list.
 
-This mode lists up to 2048 full entries from BuiltInSystem and shows system
-programs, system data, system updates and boot image packages. It copies the
-encrypted NCAs referenced directly by the selected entry to
-`sdmc:/switch/KaiDump/dumps/system/<title-id>-v<version>/`. An update entry
-does not recursively export other titles. For direct **ExeFS** extraction, highlight the latest installed system
-program, press **Y**, then **A**. Files such as `main`, `main.npdm`, `rtld`
-and `subsdk*` are saved as provided by the loader in the sibling directory
-`<title-id>-v<version>-exefs/`. NSO files retain their internal compression.
-The loader must allow access. This mode is SD-only and does not extract RomFS.
+- **A → A** exports the latest installed system program's **ExeFS and RomFS**
+  in one operation. System data exports RomFS only. The default never writes
+  NCAs. Files appear under
+  `sdmc:/switch/KaiDump/dumps/system/<title-id>-v<version>-files/`
+  in separate `exefs/` and `romfs/` directories.
+- **Y → A** exports only ExeFS into the sibling `<title-id>-v<version>-exefs/`
+  folder. Files such as `main`, `main.npdm`, `rtld` and `subsdk*` retain their
+  original format, including any NSO compression.
+- **ZR → A** explicitly exports encrypted NCAs to `<title-id>-v<version>/`.
+  This is the only option for update and boot image entries. It checks each
+  source SHA-256 prefix against the content ID and does not recurse into
+  other titles.
 
-The exporter compares the first 16 bytes of each source SHA-256 digest with
-its content ID while copying. It never replaces an existing output folder.
-An interrupted export may leave completed files in a numbered `.partial`
-folder. Retry to start a fresh copy. NCM access depends on the console and
-kaiHEN environment. If a service denies access, the screen shows its result
-code. No permission changes are attempted.
+This SD-only browser lists up to 2048 full BuiltInSystem entries. Existing
+folders are preserved. If a filesystem is empty or inaccessible, the exporter
+reports the error and keeps any recovered files in a numbered `.partial`
+folder. Cancellation stops the operation. Retrying starts a fresh copy.
+Access depends on the console and kaiHEN permissions.
 
 ## Features
 

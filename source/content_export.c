@@ -230,13 +230,14 @@ static Result copy_selected_exefs(
     return result;
 }
 
-static Result copy_selected_romfs(
+Result copy_selected_romfs(
     const NsApplicationContentMetaStatus *status, const char *destination,
     PadState *pad) {
     bool addon = status->meta_type == NcmContentMetaType_AddOnContent ||
                  status->meta_type == NcmContentMetaType_DataPatch;
-    u8 content_type = addon ? NcmContentType_Data : NcmContentType_Program;
-    u32 proxy_type = addon ? FsFileSystemType_ContentData : 1;
+    bool data = addon || status->meta_type == NcmContentMetaType_SystemData;
+    u8 content_type = data ? NcmContentType_Data : NcmContentType_Program;
+    u32 proxy_type = data ? FsFileSystemType_ContentData : 1;
     char path[FS_MAX_PATH] = {0};
     FsContentAttributes attributes = 0;
     Result result = resolve_installed_content(

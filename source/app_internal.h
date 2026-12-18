@@ -234,6 +234,8 @@ void draw_loading(void);
 void draw_busy(const char *title, const char *message);
 void draw_ftp(void);
 void draw_usb(void);
+Result copy_selected_romfs(const NsApplicationContentMetaStatus *status,
+                           const char *destination, PadState *pad);
 Result open_system_exefs(FsFileSystem *out, NcmContentMetaDatabase *db,
                          const NcmContentMetaKey *key);
 Result copy_filesystem_tree(FsFileSystem *filesystem, const char *source,

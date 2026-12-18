@@ -26,5 +26,12 @@ int main(void) {
     NcmContentMetaKey other = keys[0];
     other.id++;
     assert(!system_exefs_available(&keys[0], &other));
+    assert(system_parts(NcmContentMetaType_SystemProgram, SYSTEM_FILES) ==
+           (COPY_EXEFS | COPY_ROMFS));
+    assert(system_parts(NcmContentMetaType_SystemData, SYSTEM_FILES) == COPY_ROMFS);
+    assert(system_parts(NcmContentMetaType_SystemData, SYSTEM_EXEFS) == 0);
+    assert(system_parts(NcmContentMetaType_SystemProgram, SYSTEM_EXEFS) == COPY_EXEFS);
+    assert(system_parts(NcmContentMetaType_SystemUpdate, SYSTEM_FILES) == 0);
+    assert(system_parts(NcmContentMetaType_SystemProgram, SYSTEM_NCA) == COPY_NCA);
     puts("System catalog tests passed");
 }

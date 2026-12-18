@@ -837,8 +837,11 @@ void draw(void) {
         case SCREEN_SYSTEM:
             draw_header("System titles  /  SD card");
             system_draw(COLOR_ACCENT_DARK, COLOR_TEXT);
-            draw_button_hint(draw_footer("L / R", "Page", "A", "NCA / Confirm",
-                                         "Y", "ExeFS", "B", "Back"), "X", "Refresh");
+            {
+                int x = draw_footer("A", "ExeFS + RomFS", "Y", "ExeFS", "ZR", "NCA", "B", "Back");
+                x = draw_button_hint(x, "L / R", "Page");
+                draw_button_hint(x, "X", "Refresh");
+            }
             uiEndFrame();
             break;
         case SCREEN_DETAILS: draw_details(); break;
@@ -917,7 +920,7 @@ int ensure_directory(const char *path) {
 
 void draw_progress(const char *relative) {
     if (g.screen == SCREEN_SYSTEM) {
-        draw_header("System titles  /  Extracting ExeFS");
+        draw_header("System titles  /  Extracting files");
         uiDrawTextEllipsized(54, 160, 22, COLOR_TEXT, relative ? relative : "ExeFS", 1160);
         draw_footer("B", "Cancel", NULL, NULL, NULL, NULL, NULL, NULL);
         uiEndFrame();

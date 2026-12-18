@@ -70,6 +70,7 @@ static Result select_installed_content(
     *out_id_offset = 0;
 
     if (content_type == NcmContentType_Program &&
+        key->type != NcmContentMetaType_SystemProgram &&
         g_program_index_override >= 0) {
         NcmContentInfo infos[32] = {0};
         s32 written = 0;
@@ -989,11 +990,9 @@ static Result open_code_filesystem(FsFileSystem *out, u64 program_id,
 Result open_system_exefs(FsFileSystem *out, NcmContentMetaDatabase *db,
                          const NcmContentMetaKey *key) {
     NcmContentId id;
-    Result rc = ncmContentMetaDatabaseGetContentIdByType(
-        db, &id, key, NcmContentType_Program);
-    if (R_FAILED(rc)) return rc;
-    u8 attr = 0;
-    rc = get_content_attributes(db, key, &id, NcmContentType_Program, &attr);
+    u8 attr = 0, platform = 0, offset = 0;
+    Result rc = select_installed_content(db, key, NcmContentType_Program,
+                                         &id, &attr, &platform, &offset);
     if (R_FAILED(rc)) return rc;
     return open_code_filesystem(out, key->id, NcmStorageId_BuiltInSystem, attr);
 }
@@ -1099,7 +1098,8 @@ Result resolve_installed_content(
     const NsApplicationContentMetaStatus *status, u8 content_type,
     char *path, size_t path_size, FsContentAttributes *attributes) {
     return resolve_installed_content_impl(
-        status, content_type, path, path_size, attributes, true, NULL, NULL);
+        status, content_type, path, path_size, attributes,
+        status->storageID != NcmStorageId_BuiltInSystem, NULL, NULL);
 }
 
 static Result resolve_installed_content_info(

@@ -13,6 +13,18 @@ static const char *kind(u8 type) {
     }
 }
 
+typedef enum { SYSTEM_FILES, SYSTEM_EXEFS, SYSTEM_NCA } SystemMode;
+enum { COPY_EXEFS = 1, COPY_ROMFS = 2, COPY_NCA = 4 };
+
+static inline unsigned system_parts(u8 type, SystemMode mode) {
+    if (mode == SYSTEM_NCA) return COPY_NCA;
+    if (type == NcmContentMetaType_SystemProgram)
+        return mode == SYSTEM_EXEFS ? COPY_EXEFS : COPY_EXEFS | COPY_ROMFS;
+    if (type == NcmContentMetaType_SystemData && mode == SYSTEM_FILES)
+        return COPY_ROMFS;
+    return 0;
+}
+
 static inline bool system_exefs_available(const NcmContentMetaKey *key,
                                           const NcmContentMetaKey *latest) {
     return key->type == NcmContentMetaType_SystemProgram &&
