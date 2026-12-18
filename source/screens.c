@@ -307,7 +307,8 @@ static void draw_titles(void) {
                                "L / R", "Page", "D-Pad",
                                g.title_grid ? "Navigate" : "Scroll",
                                "A", "Select");
-    draw_button_hint(footer_x, "X", "Refresh");
+    footer_x = draw_button_hint(footer_x, "X", "Refresh");
+    draw_button_hint(footer_x, "Y", "System");
     draw_exit_hint();
     uiEndFrame();
 }
@@ -833,6 +834,12 @@ static void draw_result(void) {
 void draw(void) {
     switch (g.screen) {
         case SCREEN_TITLES: draw_titles(); break;
+        case SCREEN_SYSTEM:
+            draw_header("System titles  /  NCA to SD");
+            system_draw(COLOR_ACCENT_DARK, COLOR_TEXT);
+            draw_footer("L / R", "Page", "A", "Export", "B", "Back", "X", "Refresh");
+            uiEndFrame();
+            break;
         case SCREEN_DETAILS: draw_details(); break;
         case SCREEN_OUTPUT: draw_output(); break;
         case SCREEN_CONFIRM: draw_confirm(); break;
@@ -983,8 +990,14 @@ void draw_progress(const char *relative) {
 bool handle_input(u64 down, PadState *pad) {
     if (down & HidNpadButton_Plus) return false;
 
-    if (g.screen == SCREEN_TITLES) {
-        if (down & HidNpadButton_Minus) {
+    if (g.screen == SCREEN_SYSTEM) {
+        if (!down) return true;
+        system_input(down, pad);
+    } else if (g.screen == SCREEN_TITLES) {
+        if (down & HidNpadButton_Y) {
+            system_refresh();
+            g.screen = SCREEN_SYSTEM;
+        } else if (down & HidNpadButton_Minus) {
             g.title_grid = !g.title_grid;
         } else if (down & HidNpadButton_X) {
             refresh_applications();

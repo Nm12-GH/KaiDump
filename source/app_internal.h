@@ -44,7 +44,7 @@ _Static_assert(sizeof(FsCodeInfo) == 0x1a4,
                "KaiDump requires current Switch 2 libounce fsp-ldr support");
 
 typedef enum {
-    SCREEN_TITLES,
+    SCREEN_TITLES, SCREEN_SYSTEM,
     SCREEN_DETAILS,
     SCREEN_OUTPUT,
     SCREEN_CONFIRM,
@@ -234,6 +234,9 @@ void draw_loading(void);
 void draw_busy(const char *title, const char *message);
 void draw_ftp(void);
 void draw_usb(void);
+void system_refresh(void);
+void system_draw(uint32_t highlight, uint32_t text);
+void system_input(u64 down, PadState *pad);
 void draw(void);
 u64 buttons_pressed(PadState *pad);
 int selected_content_count(void);

@@ -8,6 +8,26 @@ The project is still experimental, but Switch 1 and Switch 2 titles, updates,
 DLC, ExeFS, and RomFS are supported. KaiDump only reads game content and does
 not modify games or NAND.
 
+## System title export (experimental fork)
+
+Press **Y** in the installed titles browser. Select a title ID and version
+with Up/Down or L/R, then press **A** twice to confirm. **B** cancels or
+goes back. **X** refreshes the list.
+
+This mode lists up to 2048 full entries from BuiltInSystem and shows system
+programs, system data, system updates and boot image packages. It copies the
+encrypted NCAs referenced directly by the selected entry to
+`sdmc:/switch/KaiDump/dumps/system/<title-id>-v<version>/`. An update entry
+does not recursively export other titles. This mode is SD-only and does
+not extract ExeFS or RomFS.
+
+The exporter compares the first 16 bytes of each source SHA-256 digest with
+its content ID while copying. It never replaces an existing output folder.
+An interrupted export may leave completed files in a numbered `.partial`
+folder. Retry to start a fresh copy. NCM access depends on the console and
+kaiHEN environment. If a service denies access, the screen shows its result
+code. No permission changes are attempted.
+
 ## Features
 
 - Grid and list views with game names and icons
