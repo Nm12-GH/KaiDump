@@ -234,6 +234,10 @@ void draw_loading(void);
 void draw_busy(const char *title, const char *message);
 void draw_ftp(void);
 void draw_usb(void);
+Result open_system_exefs(FsFileSystem *out, NcmContentMetaDatabase *db,
+                         const NcmContentMetaKey *key);
+Result copy_filesystem_tree(FsFileSystem *filesystem, const char *source,
+                            const char *destination, const char *relative, PadState *pad);
 void system_refresh(void);
 void system_draw(uint32_t highlight, uint32_t text);
 void system_input(u64 down, PadState *pad);

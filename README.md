@@ -18,8 +18,11 @@ This mode lists up to 2048 full entries from BuiltInSystem and shows system
 programs, system data, system updates and boot image packages. It copies the
 encrypted NCAs referenced directly by the selected entry to
 `sdmc:/switch/KaiDump/dumps/system/<title-id>-v<version>/`. An update entry
-does not recursively export other titles. This mode is SD-only and does
-not extract ExeFS or RomFS.
+does not recursively export other titles. For direct **ExeFS** extraction, highlight the latest installed system
+program, press **Y**, then **A**. Files such as `main`, `main.npdm`, `rtld`
+and `subsdk*` are saved as provided by the loader in the sibling directory
+`<title-id>-v<version>-exefs/`. NSO files retain their internal compression.
+The loader must allow access. This mode is SD-only and does not extract RomFS.
 
 The exporter compares the first 16 bytes of each source SHA-256 digest with
 its content ID while copying. It never replaces an existing output folder.

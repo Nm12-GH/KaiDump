@@ -116,7 +116,7 @@ static Result copy_tree(const char *source, const char *destination,
     return result;
 }
 
-static Result copy_filesystem_tree(FsFileSystem *filesystem, const char *source,
+Result copy_filesystem_tree(FsFileSystem *filesystem, const char *source,
                                    const char *destination,
                                    const char *relative, PadState *pad) {
     int directory_error = ensure_directory(destination);

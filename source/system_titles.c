@@ -7,7 +7,7 @@
 
 static NcmContentMetaKey keys[KEY_LIMIT];
 static int count, cursor;
-static bool confirm;
+static bool confirm, exefs;
 static char message[160];
 
 static bool check_rc(Result rc, const char *step) {
@@ -47,7 +47,8 @@ void system_draw(uint32_t highlight, uint32_t text) {
         uiDrawTextf(890, y + 9, 21, text, "v%u", keys[i].version);
     }
     uiDrawTextf(54, 586, 18, text, "%s", confirm ?
-        "Save encrypted NCAs to SD? Existing folders will be preserved." : message);
+        (exefs ? "A: Save ExeFS files to SD     B: Cancel" :
+                 "A: Save encrypted NCAs to SD     B: Cancel") : message);
     uiDrawTextf(1080, 586, 18, text, "%d / %d", count ? cursor + 1 : 0, count);
 }
 
@@ -106,11 +107,39 @@ static bool copy_nca(NcmContentStorage *cs, const NcmContentId *id,
     return ok;
 }
 
+static bool extract_exefs(NcmContentMetaDatabase *db, const NcmContentMetaKey *key,
+                          const char *dir, u8 *buf, PadState *pad) {
+    NcmContentMetaKey latest;
+    if (!check_rc(ncmContentMetaDatabaseGetLatestContentMetaKey(db, &latest, key->id),
+                  "Check installed version")) return false;
+    if (!system_exefs_available(key, &latest)) {
+        strcpy(message, "Select the latest installed system program");
+        return false;
+    }
+    FsFileSystem fs = {0};
+    if (!check_rc(open_system_exefs(&fs, db, key), "Open ExeFS")) return false;
+    g.copied_files = g.copied_bytes = 0;
+    g_copy_buffer = buf;
+    Result rc = copy_filesystem_tree(&fs, "/", dir, "exefs", pad);
+    g_copy_buffer = NULL;
+    close_code_filesystem(&fs);
+    if (rc == MAKERESULT(Module_Libnx, KAIDUMP_ERROR_CANCELED)) {
+        strcpy(message, "Canceled");
+        return false;
+    }
+    if (!check_rc(rc, "Extract ExeFS")) return false;
+    if (!g.copied_files) {
+        strcpy(message, "Empty ExeFS");
+        return false;
+    }
+    return true;
+}
+
 static void export_title(NcmContentMetaDatabase *db, NcmContentStorage *cs, PadState *pad) {
     const NcmContentMetaKey *key = &keys[cursor];
     char dir[128], final[112];
-    snprintf(final, sizeof(final), ROOT "/%016llX-v%u",
-             (unsigned long long)key->id, key->version);
+    snprintf(final, sizeof(final), ROOT "/%016llX-v%u%s",
+             (unsigned long long)key->id, key->version, exefs ? "-exefs" : "");
     int err = ensure_directory(ROOT);
     if (err) { io_error("SD folder", err); return; }
     struct stat st;
@@ -125,6 +154,13 @@ static void export_title(NcmContentMetaDatabase *db, NcmContentStorage *cs, PadS
         io_error("Create .partial folder", errno);
         free(buf);
         return;
+    }
+    if (exefs) {
+        if (extract_exefs(db, key, dir, buf, pad)) {
+            if (rename(dir, final)) io_error("Finish export", errno);
+            else snprintf(message, sizeof(message), "Saved ExeFS to %s", final);
+        }
+        goto out;
     }
     s32 index = 0;
     for (;;) {
@@ -158,7 +194,8 @@ void system_input(u64 down, PadState *pad) {
         NcmContentMetaDatabase db;
         NcmContentStorage cs;
         if (check_rc(ncmOpenContentMetaDatabase(&db, NcmStorageId_BuiltInSystem), "System database")) {
-            if (check_rc(ncmOpenContentStorage(&cs, NcmStorageId_BuiltInSystem), "System storage")) {
+            if (exefs) export_title(&db, NULL, pad);
+            else if (check_rc(ncmOpenContentStorage(&cs, NcmStorageId_BuiltInSystem), "System storage")) {
                 export_title(&db, &cs, pad);
                 ncmContentStorageClose(&cs);
             }
@@ -168,7 +205,12 @@ void system_input(u64 down, PadState *pad) {
     } else if (down & HidNpadButton_X) system_refresh();
     else if (count) {
         message[0] = 0;
-        if (down & HidNpadButton_A) confirm = true;
+        if (down & (HidNpadButton_A | HidNpadButton_Y)) {
+            exefs = (down & HidNpadButton_Y) != 0;
+            if (exefs && keys[cursor].type != NcmContentMetaType_SystemProgram)
+                strcpy(message, "ExeFS requires a system program");
+            else confirm = true;
+        }
         else if (down & HidNpadButton_AnyUp) cursor--;
         else if (down & HidNpadButton_AnyDown) cursor++;
         else if (down & HidNpadButton_L) cursor -= ROWS_PER_PAGE;

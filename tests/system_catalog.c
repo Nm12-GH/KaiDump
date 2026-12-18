@@ -20,5 +20,11 @@ int main(void) {
     assert(keys[2].id == 2 && keys[3].id == UINT64_MAX);
     assert(kind(NcmContentMetaType_BootImagePackage));
     assert(kind(NcmContentMetaType_BootImagePackageSafe));
+    assert(system_exefs_available(&keys[0], &keys[0]));
+    assert(!system_exefs_available(&keys[1], &keys[0]));
+    assert(!system_exefs_available(&keys[2], &keys[2]));
+    NcmContentMetaKey other = keys[0];
+    other.id++;
+    assert(!system_exefs_available(&keys[0], &other));
     puts("System catalog tests passed");
 }

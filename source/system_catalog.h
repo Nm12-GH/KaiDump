@@ -13,6 +13,13 @@ static const char *kind(u8 type) {
     }
 }
 
+static inline bool system_exefs_available(const NcmContentMetaKey *key,
+                                          const NcmContentMetaKey *latest) {
+    return key->type == NcmContentMetaType_SystemProgram &&
+           key->type == latest->type && key->id == latest->id &&
+           key->version == latest->version && key->install_type == latest->install_type;
+}
+
 static int compare_keys(const void *a, const void *b) {
     const NcmContentMetaKey *x = a, *y = b;
     if (x->id != y->id) return x->id < y->id ? -1 : 1;

@@ -986,6 +986,18 @@ static Result open_code_filesystem(FsFileSystem *out, u64 program_id,
     return result;
 }
 
+Result open_system_exefs(FsFileSystem *out, NcmContentMetaDatabase *db,
+                         const NcmContentMetaKey *key) {
+    NcmContentId id;
+    Result rc = ncmContentMetaDatabaseGetContentIdByType(
+        db, &id, key, NcmContentType_Program);
+    if (R_FAILED(rc)) return rc;
+    u8 attr = 0;
+    rc = get_content_attributes(db, key, &id, NcmContentType_Program, &attr);
+    if (R_FAILED(rc)) return rc;
+    return open_code_filesystem(out, key->id, NcmStorageId_BuiltInSystem, attr);
+}
+
 void close_code_filesystem(FsFileSystem *filesystem) {
     fsFsClose(filesystem);
     fsldrExit();

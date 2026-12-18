@@ -835,9 +835,10 @@ void draw(void) {
     switch (g.screen) {
         case SCREEN_TITLES: draw_titles(); break;
         case SCREEN_SYSTEM:
-            draw_header("System titles  /  NCA to SD");
+            draw_header("System titles  /  SD card");
             system_draw(COLOR_ACCENT_DARK, COLOR_TEXT);
-            draw_footer("L / R", "Page", "A", "Export", "B", "Back", "X", "Refresh");
+            draw_button_hint(draw_footer("L / R", "Page", "A", "NCA / Confirm",
+                                         "Y", "ExeFS", "B", "Back"), "X", "Refresh");
             uiEndFrame();
             break;
         case SCREEN_DETAILS: draw_details(); break;
@@ -915,6 +916,13 @@ int ensure_directory(const char *path) {
 }
 
 void draw_progress(const char *relative) {
+    if (g.screen == SCREEN_SYSTEM) {
+        draw_header("System titles  /  Extracting ExeFS");
+        uiDrawTextEllipsized(54, 160, 22, COLOR_TEXT, relative ? relative : "ExeFS", 1160);
+        draw_footer("B", "Cancel", NULL, NULL, NULL, NULL, NULL, NULL);
+        uiEndFrame();
+        return;
+    }
     if (relative && relative[0] && relative != g.progress_detail)
         snprintf(g.progress_detail, sizeof(g.progress_detail), "%s", relative);
     u64 now = armGetSystemTick();
